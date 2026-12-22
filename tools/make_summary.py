@@ -85,8 +85,10 @@ def read_profiles():
 
 
 def read_overlap():
-    result = {}
-    for block in (folder / "overlap.txt").read_text().split("== ")[1:]:
+    path, result = folder / "overlap.txt", {}
+    if not path.exists():  # profiling was skipped
+        return result
+    for block in path.read_text().split("== ")[1:]:
         name = block.splitlines()[0].replace("1,000,000 items, ", "")
         kernels = re.search(r"kernels: ([\d.]+) ms \(([\d.]+)%", block)
         copies = re.search(r"copies: ([\d.]+) ms", block)
@@ -109,6 +111,10 @@ summary = {
     "profiles": read_profiles(),
     "overlap": read_overlap(),
 }
+
+settings = folder / "settings.json"
+if settings.exists():
+    summary["settings"] = json.loads(settings.read_text())
 
 
 # One entry per line keeps the file readable and easy to compare.

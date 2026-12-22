@@ -29,6 +29,10 @@ add_test(NAME overlap
   COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_overlap.py)
 add_test(NAME summary
   COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_summary.py)
+add_test(NAME pick_fastest
+  COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_pick_fastest.py)
+add_test(NAME run_on_gpu
+  COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_run_on_gpu.py)
 
 # The GPU targets are skipped on machines without CUDA, such as a Mac.
 include(CheckLanguage)

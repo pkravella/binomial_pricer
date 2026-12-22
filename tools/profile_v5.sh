@@ -9,7 +9,7 @@ mkdir -p "$raw" "$out"
 
 for work in "price v3" "iv v4"; do
   read -r mode version <<< "$work"
-  for chunk in 25000 100000; do
+  for chunk in ${CHUNKS:-25000 100000}; do
     for streams in 1 2 3; do
       trace=$raw/$mode-c$chunk-s$streams
       nsys profile --trace=cuda,nvtx --force-overwrite=true -o "$trace" \

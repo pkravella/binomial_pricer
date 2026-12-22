@@ -44,7 +44,7 @@ copies during a kernel: 24.682 ms (97.1%)
 """
 
 
-def summarize(tests=TESTS):
+def summarize(tests=TESTS, profiled=True, settings=None):
     with tempfile.TemporaryDirectory() as name:
         folder = pathlib.Path(name)
         for sub in ("bench", "profiles/v0"):
@@ -52,8 +52,11 @@ def summarize(tests=TESTS):
         (folder / "bench/price-v0-100.json").write_text(json.dumps(BENCH))
         (folder / "tests.txt").write_text(tests)
         (folder / "race.txt").write_text(RACE)
-        (folder / "profiles/v0/ncu.txt").write_text(NCU)
-        (folder / "overlap.txt").write_text(OVERLAP)
+        if profiled:
+            (folder / "profiles/v0/ncu.txt").write_text(NCU)
+            (folder / "overlap.txt").write_text(OVERLAP)
+        if settings:
+            (folder / "settings.json").write_text(json.dumps(settings))
         (folder / "commit.txt").write_text("abc1234\n")
         return subprocess.run([sys.executable, str(tool), name], capture_output=True, text=True)
 
@@ -79,6 +82,15 @@ assert got["profiles"] == {"v0": {
     "active_threads": 31.5, "registers": 39, "occupancy_pct": 99.71}}
 assert got["overlap"] == {"price v3, chunks of 25000, 2 stream(s)": {
     "kernels_ms": 114.503, "kernels_pct": 98.5, "copies_ms": 25.415, "copies_overlapped_pct": 97.1}}
+
+assert "settings" not in got
+
+# Rented GPUs often block profiling. The rest of the summary should still work.
+result = summarize(profiled=False, settings={"n": 1000000, "v3_levels": 40})
+assert result.returncode == 0, result.stderr
+got = json.loads(result.stdout)
+assert got["profiles"] == {} and got["overlap"] == {}
+assert got["settings"] == {"n": 1000000, "v3_levels": 40}
 
 # Numbers from a failed test run must not reach the write-up.
 result = summarize(TESTS.replace("100% tests passed, 0 tests failed", "80% tests passed, 1 tests failed"))

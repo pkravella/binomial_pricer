@@ -11,7 +11,7 @@ for work in "price v3" "iv v4"; do
   for n in 100000 1000000; do
     run() { build/bench --mode "$mode" --version "$version" --n "$n" --json "$out/$mode-$n-$1.json" "${@:2}" > /dev/null; }
     run plain
-    for chunk in 25000 100000; do
+    for chunk in ${CHUNKS:-25000 100000}; do
       for streams in 1 2 3; do
         run "c$chunk-s$streams" --context --chunk "$chunk" --streams "$streams"
       done

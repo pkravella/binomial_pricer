@@ -95,7 +95,17 @@ build/bench --mode price --version v3
 build/bench --mode iv --version v4 --context --chunk 25000 --streams 2
 ```
 
-It builds for the T4's architecture by default. For other GPUs, pass `-DCMAKE_CUDA_ARCHITECTURES=native` (needs CMake 3.24 or later). Without CUDA, such as on a Mac, only the CPU code and tests are built.
+It builds for the T4's architecture by default. For other GPUs, use the script below. Without CUDA, such as on a Mac, only the CPU code and tests are built.
+
+**On another GPU, such as a rented H100:**
+
+```bash
+tools/run_on_gpu.sh
+```
+
+It builds for whichever GPU it finds and picks the fastest level count for V3 and chunk size for V5. Then it runs every test and benchmark on 1,000,000 options and saves the results in `results/<gpu>/`. The T4 numbers above aren't touched. If the machine blocks profiling, it skips that part. An H100 needs CUDA 11.8 or later.
+
+On Runpod, start from an image with the CUDA compiler, such as the official PyTorch 2.4 template (CUDA 12.4). Copy the results folder off the pod, then terminate it, because a stopped pod can still charge for storage.
 
 ## Code
 
@@ -105,7 +115,7 @@ It builds for the T4's architecture by default. For other GPUs, pass `-DCMAKE_CU
 | `src/gpu_pricer.*`, `src/gpu_context.*` | The plain calls, and V5's reused buffers and streams |
 | `src/cpu_pricer.*` | Double-precision reference and the fast CPU baseline |
 | `src/bench.cu` | Benchmark program |
-| `tools/` | Profiling scripts and the full final run |
+| `tools/` | Profiling scripts, the full final run, and tuning for other GPUs |
 | `binomial_options_pricer.ipynb`, `pricing_cpu.py` | The original notebook and a readable Python version |
 
 ## Limitations
