@@ -15,7 +15,7 @@ for work in "price v3" "iv v4"; do
         build/bench --mode "$mode" --version "$version" --n 1000000 \
         --context --chunk "$chunk" --streams "$streams" > /dev/null
       nsys export --type sqlite --force-overwrite=true -o "$trace.sqlite" "$trace.nsys-rep" \
-        > /dev/null
+        > /dev/null 2>&1
       echo "== $mode $version, 1,000,000 items, chunks of $chunk, $streams stream(s)"
       python3 tools/overlap.py "$trace.sqlite"
     done

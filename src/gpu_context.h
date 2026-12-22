@@ -9,8 +9,9 @@
 // streams, one chunk can be copied while another is being computed. Results are
 // identical to price_batch and solve_iv_batch.
 //
-// Not thread-safe. compute_ms is the sum over chunks, so with overlapping streams
-// it can exceed end_to_end_ms.
+// Not thread-safe. compute_ms adds up each chunk's time from start to finish. With
+// overlapping streams that counts shared time more than once, so it can exceed
+// end_to_end_ms.
 class GpuContext {
  public:
   GpuContext(int chunk_size, int num_streams);

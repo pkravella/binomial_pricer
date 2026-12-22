@@ -1,0 +1,72 @@
+Nsight Systems, 1,000,000 items, 100 steps, totals over 10 runs. Times when several
+kernels or several copies ran at once count once. Made by tools/profile_v5.sh.
+== price v3, 1,000,000 items, chunks of 25000, 1 stream(s)
+measured phase: 166.921 ms
+kernels: 106.032 ms (63.5% of it)
+copies: 24.374 ms
+copies during a kernel: 0.000 ms (0.0%)
+== price v3, 1,000,000 items, chunks of 25000, 2 stream(s)
+measured phase: 116.295 ms
+kernels: 114.503 ms (98.5% of it)
+copies: 25.415 ms
+copies during a kernel: 24.682 ms (97.1%)
+== price v3, 1,000,000 items, chunks of 25000, 3 stream(s)
+measured phase: 116.295 ms
+kernels: 113.754 ms (97.8% of it)
+copies: 25.373 ms
+copies during a kernel: 24.676 ms (97.3%)
+== price v3, 1,000,000 items, chunks of 100000, 1 stream(s)
+measured phase: 146.200 ms
+kernels: 92.041 ms (63.0% of it)
+copies: 23.458 ms
+copies during a kernel: 0.000 ms (0.0%)
+== price v3, 1,000,000 items, chunks of 100000, 2 stream(s)
+measured phase: 116.668 ms
+kernels: 110.943 ms (95.1% of it)
+copies: 23.442 ms
+copies during a kernel: 21.106 ms (90.0%)
+== price v3, 1,000,000 items, chunks of 100000, 3 stream(s)
+measured phase: 116.827 ms
+kernels: 111.312 ms (95.3% of it)
+copies: 23.650 ms
+copies during a kernel: 21.312 ms (90.1%)
+== iv v4, 1,000,000 items, chunks of 25000, 1 stream(s)
+measured phase: 1355.060 ms
+kernels: 1255.984 ms (92.7% of it)
+copies: 30.641 ms
+copies during a kernel: 0.000 ms (0.0%)
+== iv v4, 1,000,000 items, chunks of 25000, 2 stream(s)
+measured phase: 1132.055 ms
+kernels: 1129.492 ms (99.8% of it)
+copies: 30.947 ms
+copies during a kernel: 30.179 ms (97.5%)
+== iv v4, 1,000,000 items, chunks of 25000, 3 stream(s)
+measured phase: 1133.380 ms
+kernels: 1130.466 ms (99.7% of it)
+copies: 31.456 ms
+copies during a kernel: 30.662 ms (97.5%)
+== iv v4, 1,000,000 items, chunks of 100000, 1 stream(s)
+measured phase: 1212.710 ms
+kernels: 1124.231 ms (92.7% of it)
+copies: 29.285 ms
+copies during a kernel: 0.000 ms (0.0%)
+== iv v4, 1,000,000 items, chunks of 100000, 2 stream(s)
+measured phase: 1143.580 ms
+kernels: 1134.388 ms (99.2% of it)
+copies: 29.834 ms
+copies during a kernel: 26.839 ms (90.0%)
+== iv v4, 1,000,000 items, chunks of 100000, 3 stream(s)
+measured phase: 1151.583 ms
+kernels: 1141.472 ms (99.1% of it)
+copies: 29.971 ms
+copies during a kernel: 27.038 ms (90.2%)
+
+Each kernel launch, from the same traces (microseconds, medians)
+work, chunk size, streams: kernel time | launches overlapping the one before | copy in, copy out
+price v3, 100000, 1: 919.2 | 0 of 99 | 200.7, 32.2
+price v3, 100000, 2: 1322.2 | 90 of 99 | 200.1, 32.8
+price v3, 100000, 3: 1322.3 | 90 of 99 | 202.7, 33.2
+price v3, 25000, 1: 266.2 | 0 of 399 | 50.9, 9.3
+price v3, 25000, 2: 403.7 | 382 of 399 | 52.8, 9.8
+iv v4, 100000, 1: 11241.1 | 0 of 99 | 199.2, 92.7
+iv v4, 100000, 2: 12446.3 | 90 of 99 | 205.0, 93.0
