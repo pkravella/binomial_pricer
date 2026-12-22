@@ -1,0 +1,1 @@
+{"gpu": "Tesla T4", "driver": "580.82.07", "cuda": "13.0", "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz", "cpu_threads": 2, "mode": "price", "version": "v0", "steps": 1000, "n": 100000, "runs": 10, "compute_ms": {"median": 1207.5252, "min": 1204.1866, "max": 1221.8405}, "end_to_end_ms": {"median": 1208.8663, "min": 1205.4088, "max": 1223.2704}}

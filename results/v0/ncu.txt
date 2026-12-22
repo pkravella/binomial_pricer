@@ -1,0 +1,53 @@
+Nsight Compute 2025.3.1, V0 pricing, 100,000 options, 100 steps (general advice text trimmed)
+
+ void price_v0_kernel<100>(const Option *, float *) (100000, 1, 1)x(128, 1, 1), Device 0, CC 7.5
+ Section: GPU Speed Of Light Throughput
+ DRAM Frequency Ghz 5.00
+ SM Frequency Mhz 585.00
+ Elapsed Cycles cycle 35,677,301
+ Memory Throughput % 9.22
+ DRAM Throughput % 0.03
+ Duration ms 60.99
+ L1/TEX Cache Throughput % 13.49
+ L2 Cache Throughput % 0.02
+ SM Active Cycles cycle 35,672,428.25
+ Compute (SM) Throughput % 78.22
+ OPT Compute is more heavily utilized than Memory: Look at the Compute Workload Analysis section to see what the
+ compute pipelines are spending their time doing. Also, consider whether any computation is redundant and
+ could be reduced or moved to look-up tables.
+ Section: GPU Speed Of Light Roofline Chart
+ INF The ratio of peak float (FP32) to double (FP64) performance on this device is 32:1. The workload achieved 38%
+ of this device's FP32 peak performance and 0% of its FP64 peak performance.
+ Section: Compute Workload Analysis
+ Executed Ipc Active inst/cycle 3.13
+ Issue Slots Busy % 78.22
+ SM Busy % 78.22
+ OPT FMA is the highest-utilized pipeline (70.3%)
+ Section: Memory Workload Analysis
+ Local Memory Spilling Requests 0
+ Memory Throughput Mbyte/s 105.23
+ Mem Busy % 6.75
+ Max Bandwidth % 9.22
+ L1/TEX Hit Rate % 90.10
+ L2 Hit Rate % 82.83
+ Mem Pipes Busy % 9.22
+ Section: Launch Statistics
+ Block Size 128
+ Grid Size 100,000
+ Registers Per Thread register/thread 39
+ Static Shared Memory Per Block byte/block 808
+ # SMs SM 40
+ Threads thread 12,800,000
+ Waves Per SM 312.50
+ Section: Occupancy
+ Block Limit SM block 16
+ Block Limit Registers block 12
+ Block Limit Shared Mem block 32
+ Block Limit Warps block 8
+ Theoretical Occupancy % 100
+ Achieved Occupancy % 99.71
+ Achieved Active Warps Per SM warp 31.91
+ Section: Source Counters
+ Branch Instructions inst 448,500,000
+ Branch Efficiency % 90.63
+ Avg. Divergent Branches branches 184,375

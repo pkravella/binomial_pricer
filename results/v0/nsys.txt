@@ -1,0 +1,24 @@
+Nsight Systems 2025.3.1, V0 pricing, 100,000 options, 100 steps (minor API calls left out)
+
+ ** NVTX Range Summary (nvtx_sum):
+ Time (%) Total Time (ns) Instances Avg (ns) Range
+ 78.3 1,027,628,288 1 1,027,628,288.0 :warmup
+ 21.5 282,670,416 1 282,670,416.0 :measured
+ 0.2 2,046,542 1 2,046,542.0 :setup
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+ Time (%) Total Time (ns) Instances Avg (ns) Med (ns) Min (ns) Max (ns) StdDev (ns) Name
+ 100.0 766,180,807 26 29,468,492.6 27,197,122.5 26,877,060 44,080,365 5,728,816.0 void price_v0_kernel<(int)100>(const Option *, float *)
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+ Time (%) Total Time (ns) Count Avg (ns) Med (ns) Min (ns) Max (ns) StdDev (ns) Operation
+ 91.2 8,501,832 26 326,993.5 324,589.5 308,158 383,614 16,672.5 [CUDA memcpy Host-to-Device]
+ 8.8 824,093 26 31,695.9 31,759.5 31,359 33,280 435.1 [CUDA memcpy Device-to-Host]
+
+ ** CUDA API Summary (cuda_api_sum):
+ Time (%) Total Time (ns) Num Calls Avg (ns) Med (ns) Min (ns) Max (ns) StdDev (ns) Name
+ 78.6 766,943,832 26 29,497,839.7 27,227,414.0 26,912,000 44,091,203 5,721,901.8 cudaEventSynchronize
+ 18.9 184,892,454 52 3,555,624.1 79,984.5 60,113 180,533,717 25,023,680.4 cudaMalloc
+ 1.8 17,223,338 52 331,218.0 325,851.5 138,120 615,334 183,342.5 cudaMemcpy
+ 0.6 5,451,194 52 104,830.7 89,703.0 68,320 247,334 37,021.7 cudaFree
+ 0.1 710,471 26 27,325.8 15,705.5 13,361 260,026 47,783.0 cudaLaunchKernel
