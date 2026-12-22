@@ -23,3 +23,24 @@ enable_testing()
 add_executable(test_cpu tests/test_cpu.cpp)
 target_link_libraries(test_cpu PRIVATE pricer_cpu)
 add_test(NAME cpu COMMAND test_cpu)
+
+# The GPU targets are skipped on machines without CUDA, such as a Mac.
+include(CheckLanguage)
+check_language(CUDA)
+if(CMAKE_CUDA_COMPILER)
+  if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES 75)  # T4
+  endif()
+  enable_language(CUDA)
+  set(CMAKE_CUDA_STANDARD 17)
+  set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+
+  add_library(pricer_gpu src/gpu_pricer.cu)
+  target_include_directories(pricer_gpu PUBLIC src)
+
+  add_executable(test_gpu tests/test_gpu.cu)
+  target_link_libraries(test_gpu PRIVATE pricer_gpu pricer_cpu)
+  add_test(NAME gpu COMMAND test_gpu)
+else()
+  message(STATUS "No CUDA compiler found: building the CPU targets only")
+endif()
