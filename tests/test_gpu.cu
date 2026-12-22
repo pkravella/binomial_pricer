@@ -114,6 +114,7 @@ int main() {
     check_version(PriceVersion::V0, "V0", 0.06);
     check_version(PriceVersion::V1, "V1");
     check_version(PriceVersion::V2, "V2");
+    check_version(PriceVersion::V3, "V3");
     check_iv_version(IvVersion::BisectV0, "BisectV0", 10000);
     test_bad_arguments_are_rejected();
     test_timing_is_sane();
