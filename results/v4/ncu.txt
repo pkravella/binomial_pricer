@@ -1,0 +1,62 @@
+Nsight Compute 2025.3.1, 100,000 implied vol queries, 100 steps (selected metrics)
+
+V4
+ void iv_v4_kernel<100>(const IvQuery *, IvResult *, int) (391, 1, 1)x(256, 1, 1), Device 0, CC 7.5
+ smsp__inst_executed.sum inst 1,143,841,828
+ smsp__thread_inst_executed_per_inst_executed.ratio 22.07
+ SM Frequency Mhz 585.00
+ Elapsed Cycles cycle 14,801,633
+ Memory Throughput % 3.52
+ DRAM Throughput % 3.52
+ Duration ms 25.30
+ L1/TEX Cache Throughput % 4.98
+ L2 Cache Throughput % 2.35
+ Compute (SM) Throughput % 55.42
+ SM Busy % 55.42
+ Local Memory Spilling Requests 0
+ L1/TEX Hit Rate % 67.74
+ L2 Hit Rate % 99.20
+ Mem Pipes Busy % 3.20
+ Warp Cycles Per Issued Instruction cycle 3.55
+ Avg. Active Threads Per Warp 22.07
+ Registers Per Thread register/thread 168
+ Achieved Occupancy % 22.05
+ Branch Efficiency % 99.80
+
+BisectBest
+ void iv_bisect_kernel<100, 1>(const IvQuery *, IvResult *, int) (391, 1, 1)x(256, 1, 1), Device 0, CC 7.5
+ smsp__inst_executed.sum inst 4,839,806,277
+ smsp__thread_inst_executed_per_inst_executed.ratio 32
+ SM Frequency Mhz 585.00
+ Elapsed Cycles cycle 42,915,674
+ Memory Throughput % 11.81
+ DRAM Throughput % 11.81
+ Duration ms 73.36
+ L1/TEX Cache Throughput % 7.62
+ L2 Cache Throughput % 4.66
+ Compute (SM) Throughput % 80.05
+ SM Busy % 80.05
+ Local Memory Spilling Requests 0
+ L1/TEX Hit Rate % 32.97
+ L2 Hit Rate % 82.96
+ Mem Pipes Busy % 4.62
+ Warp Cycles Per Issued Instruction cycle 5.24
+ Avg. Active Threads Per Warp 32
+ Registers Per Thread register/thread 126
+ Achieved Occupancy % 47.37
+ Branch Efficiency % 100
+
+BisectV0 (basic counter set only: the detailed set replays this one-second kernel too many times)
+ void iv_bisect_kernel<100, 0>(const IvQuery *, IvResult *, int) (391, 1, 1)x(256, 1, 1), Device 0, CC 7.5
+ smsp__inst_executed.sum inst 66,767,537,521
+ smsp__thread_inst_executed_per_inst_executed.ratio 32
+ SM Frequency Mhz 513.83
+ Elapsed Cycles cycle 531,136,466
+ Memory Throughput % 60.36
+ DRAM Throughput % 60.36
+ Duration s 1.03
+ L1/TEX Cache Throughput % 30.30
+ L2 Cache Throughput % 17.65
+ Compute (SM) Throughput % 79.54
+ Registers Per Thread register/thread 46
+ Achieved Occupancy % 88.28
