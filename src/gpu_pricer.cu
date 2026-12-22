@@ -8,8 +8,14 @@
 #include "kernels/original.cuh"
 #include "kernels/v0.cuh"
 #include "kernels/v1.cuh"
+#include "kernels/v2.cuh"
 
 namespace {
+
+// Block size for kernels that give each option its own thread.
+constexpr int kThreadsPerBlock = 256;
+
+int blocks_for(int n) { return (n + kThreadsPerBlock - 1) / kThreadsPerBlock; }
 
 // Copies the inputs over, times the kernel launch on its own, copies results back.
 template <typename In, typename Out, typename Launch>
@@ -47,6 +53,10 @@ Timing price_steps(PriceVersion v, const Option* in, float* out, int n) {
       return run_batch(in, out, n, [n](const Option* options, float* results) {
         price_v1_kernel<STEPS><<<n, 128>>>(options, results);
       });
+    case PriceVersion::V2:
+      return run_batch(in, out, n, [n](const Option* options, float* results) {
+        price_v2_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(options, results, n);
+      });
     default:
       throw std::invalid_argument("unsupported pricing version");
   }
@@ -54,12 +64,10 @@ Timing price_steps(PriceVersion v, const Option* in, float* out, int n) {
 
 template <int STEPS>
 Timing solve_steps(IvVersion v, const IvQuery* in, IvResult* out, int n) {
-  constexpr int kThreads = 256;
-  const int blocks = (n + kThreads - 1) / kThreads;
   switch (v) {
     case IvVersion::BisectV0:
-      return run_batch(in, out, n, [=](const IvQuery* queries, IvResult* results) {
-        iv_bisect_v0_kernel<STEPS><<<blocks, kThreads>>>(queries, results, n);
+      return run_batch(in, out, n, [n](const IvQuery* queries, IvResult* results) {
+        iv_bisect_v0_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(queries, results, n);
       });
     default:
       throw std::invalid_argument("unsupported IV version");
