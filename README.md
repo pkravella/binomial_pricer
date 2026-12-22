@@ -84,7 +84,7 @@ That's 167x faster than the CPU's better median, or 159x faster than its single 
 
 ## Run it
 
-**On Colab:** open [the notebook](https://colab.research.google.com/github/pkravella/binomial_pricer/blob/gpu-performance/notebooks/colab_t4.ipynb), pick a T4 and run all cells. It repeats every test, benchmark and profile.
+**On Colab:** open [the notebook](https://colab.research.google.com/github/pkravella/binomial_pricer/blob/main/notebooks/colab_t4.ipynb), pick a T4 and run all cells. It repeats every test, benchmark and profile.
 
 **On a Linux machine with CUDA:**
 
