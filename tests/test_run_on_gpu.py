@@ -67,7 +67,10 @@ def run_on_gpu(root, **changes):
     shutil.copytree(repo / "tools", root / "tools")
     (root / "results").mkdir()
     (root / "results/summary.json").write_text("T4 numbers\n")
-    env = {**os.environ, "PATH": f"{fakes}:{os.environ['PATH']}"}
+    # The real script runs this test too, so drop the settings it exports.
+    settings = {"N", "CHUNK", "STREAMS", "CHUNKS", "PROFILE", "SUMMARY"}
+    env = {key: value for key, value in os.environ.items() if key not in settings}
+    env = {**env, "PATH": f"{fakes}:{os.environ['PATH']}"}
     return subprocess.run([str(root / "tools/run_on_gpu.sh")], env=env, capture_output=True,
                           text=True)
 
