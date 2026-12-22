@@ -1,5 +1,6 @@
 Nsight Compute 2025.3.1, V0 pricing, 100,000 options, 100 steps (general advice text trimmed)
 
+ smsp__inst_executed.sum inst 4,460,500,000 (from a second run on the same machine)
  void price_v0_kernel<100>(const Option *, float *) (100000, 1, 1)x(128, 1, 1), Device 0, CC 7.5
  Section: GPU Speed Of Light Throughput
  DRAM Frequency Ghz 5.00

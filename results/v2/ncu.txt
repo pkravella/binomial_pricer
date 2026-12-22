@@ -1,0 +1,22 @@
+Nsight Compute 2025.3.1, V2 pricing, 100,000 options, 100 steps (selected metrics)
+ void price_v2_kernel<100>(const Option *, float *, int) (391, 1, 1)x(256, 1, 1), Device 0, CC 7.5
+ smsp__inst_executed.sum inst 169,521,896
+ smsp__thread_inst_executed_per_inst_executed.ratio 32
+ SM Frequency Mhz 585.00
+ Elapsed Cycles cycle 8,857,627
+ Memory Throughput % 57.82
+ DRAM Throughput % 57.82
+ Duration ms 15.14
+ L1/TEX Cache Throughput % 17.57
+ L2 Cache Throughput % 15.29
+ Compute (SM) Throughput % 11.97
+ SM Busy % 11.97
+ Local Memory Spilling Requests 0
+ Max Bandwidth % 57.82
+ L1/TEX Hit Rate % 6.20
+ L2 Hit Rate % 11.55
+ Mem Pipes Busy % 9.30
+ Warp Cycles Per Issued Instruction cycle 31.80
+ Avg. Active Threads Per Warp 32
+ Registers Per Thread register/thread 117
+ Achieved Occupancy % 48.72

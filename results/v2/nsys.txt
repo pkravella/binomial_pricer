@@ -1,0 +1,6 @@
+Nsight Systems 2025.3.1, V2 pricing, 100,000 options, 100 steps (selected rows)
+ Time (%) Total Time (ns) Instances Avg (ns) Med (ns) Min (ns) Max (ns) StdDev (ns) Name
+ 11.8 134,032,272 1 134,032,272.0 134,032,272.0 134,032,272 134,032,272 0.0 PushPop :measured
+ 100.0 579,716,124 44 13,175,366.5 12,249,610.0 12,141,084 15,194,498 1,140,198.0 void price_v2_kernel<(int)100>(const Option *, float *, int)
+ 91.3 15,025,445 44 341,487.4 335,582.0 315,101 421,021 25,738.1 [CUDA memcpy Host-to-Device]
+ 8.7 1,432,824 44 32,564.2 32,255.5 32,032 33,376 502.4 [CUDA memcpy Device-to-Host]
