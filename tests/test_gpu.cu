@@ -58,10 +58,12 @@ static void check_version(PriceVersion v, const char* name, double max_deep_erro
   CHECK(is_repeatable(v));
 }
 
-static void check_iv_version(IvVersion v, const char* name, int n) {
-  const auto queries = make_iv_workload(n, 100);
+// Every query must be solved, and the solved vol must reproduce the market price.
+static void check_solved(IvVersion v, const char* name, const std::vector<IvQuery>& queries,
+                         int steps, double max_mean_evals) {
+  const int n = static_cast<int>(queries.size());
   std::vector<IvResult> results(n, IvResult{kNan, IvStatus::NotConverged, 0});
-  solve_iv_batch(v, queries.data(), results.data(), n, 100);
+  solve_iv_batch(v, queries.data(), results.data(), n, steps);
 
   std::vector<Option> solved(n);
   std::vector<double> repriced(n);
@@ -69,16 +71,88 @@ static void check_iv_version(IvVersion v, const char* name, int n) {
     const IvQuery& q = queries[i];
     solved[i] = {q.S0, q.K, q.T, q.r, results[i].sigma, q.is_call};
   }
-  price_reference_batch(solved.data(), repriced.data(), n, 100, kThreads);
-  double worst = 0;
-  int unsolved = 0;
+  price_reference_batch(solved.data(), repriced.data(), n, steps, kThreads);
+  double worst = 0, total_evals = 0;
+  int unsolved = 0, max_evals = 0;
   for (int i = 0; i < n; ++i) {
     unsolved += results[i].status != IvStatus::Solved || !std::isfinite(results[i].sigma);
     worst = std::max(worst, std::fabs(repriced[i] - queries[i].market_price));
+    total_evals += results[i].tree_evals;
+    max_evals = std::max(max_evals, results[i].tree_evals);
   }
-  std::printf("%s: %d unsolved, max repricing error $%.6f\n", name, unsolved, worst);
+  const double mean_evals = n ? total_evals / n : 0;
+  std::printf("%s, %d steps, %d queries: %d unsolved, max repricing error $%.6f, "
+              "tree evals: mean %.2f, max %d\n",
+              name, steps, n, unsolved, worst, mean_evals, max_evals);
   CHECK(unsolved == 0);
   CHECK(worst < 0.01);
+  CHECK(mean_evals <= max_mean_evals);
+  CHECK(max_evals <= 40);
+}
+
+// Prices from a wide spread of vols, expiries, strikes and rates. Leaves out those
+// whose price barely depends on vol.
+static std::vector<IvQuery> make_wide_iv_queries(int steps) {
+  std::vector<IvQuery> queries;
+  for (float sigma : {0.03f, 0.1f, 0.5f, 1.5f, 3.0f}) {
+    for (float T : {1 / 365.0f, 30 / 365.0f, 1.0f, 2.0f}) {
+      for (float K : {300.0f, 500.0f, 575.0f, 650.0f, 1000.0f}) {
+        for (float r : {-0.01f, 0.0f, 0.045f}) {
+          for (int is_call : {0, 1}) {
+            const Option o{575, K, T, r, sigma, is_call};
+            const double price = price_reference(o, steps);
+            if (price - price_no_vol(o) < 0.05) continue;
+            queries.push_back({o.S0, K, T, r, static_cast<float>(price), is_call});
+          }
+        }
+      }
+    }
+  }
+  return queries;
+}
+
+static void test_v4_solves_every_solvable_query() {
+  check_solved(IvVersion::V4, "V4", make_iv_workload(100000, 100), 100, 10);
+  for (int steps : {500, 1000}) {
+    check_solved(IvVersion::V4, "V4", make_iv_workload(1800, steps), steps, 10);
+  }
+  for (int n : {0, 1, 257}) check_solved(IvVersion::V4, "V4", make_iv_workload(n, 100), 100, 10);
+  check_solved(IvVersion::V4, "V4 wide", make_wide_iv_queries(100), 100, 40);
+}
+
+static void test_v4_reports_unsolvable_prices() {
+  const float T = 30 / 365.0f, inf = std::numeric_limits<float>::infinity();
+  const struct {
+    IvQuery query;
+    IvStatus expected;
+  } cases[] = {
+      {{600, 575, T, 0.045f, 10, 1}, IvStatus::BelowRange},  // below intrinsic
+      {{500, 575, T, 0.045f, 75, 0}, IvStatus::BelowRange},  // put at intrinsic: vol not unique
+      {{575, 575, T, 0.045f, 0, 1}, IvStatus::BelowRange},
+      {{575, 575, T, 0.045f, 590, 1}, IvStatus::AboveRange},  // above spot
+      {{575, 575, 2, 0.045f, 590, 1}, IvStatus::AboveRange},
+      {{575, 575, T, 0.045f, 580, 0}, IvStatus::AboveRange},  // put above strike
+      {{575, 575, T, 0.045f, kNan, 1}, IvStatus::InvalidInput},
+      {{575, 575, T, 0.045f, inf, 1}, IvStatus::InvalidInput},
+      {{575, 575, T, kNan, 5, 1}, IvStatus::InvalidInput},
+      {{575, 575, 0, 0.045f, 5, 1}, IvStatus::InvalidInput},  // expired
+      {{0, 575, T, 0.045f, 5, 1}, IvStatus::InvalidInput},
+      {{575, -1, T, 0.045f, 5, 1}, IvStatus::InvalidInput},
+  };
+  for (int steps : {100, 1000}) {
+    for (const auto& c : cases) {
+      IvResult result{0, IvStatus::NotConverged, -1};
+      solve_iv_batch(IvVersion::V4, &c.query, &result, 1, steps);
+      if (result.status != c.expected) {
+        std::printf("S0=%g K=%g T=%g r=%g price=%g, %d steps: status %d, expected %d\n",
+                    c.query.S0, c.query.K, c.query.T, c.query.r, c.query.market_price, steps,
+                    static_cast<int>(result.status), static_cast<int>(c.expected));
+      }
+      CHECK(result.status == c.expected);
+      CHECK(std::isnan(result.sigma));
+      CHECK(result.tree_evals >= 0 && result.tree_evals <= 40);
+    }
+  }
 }
 
 template <typename Call>
@@ -115,7 +189,10 @@ int main() {
     check_version(PriceVersion::V1, "V1");
     check_version(PriceVersion::V2, "V2");
     check_version(PriceVersion::V3, "V3");
-    check_iv_version(IvVersion::BisectV0, "BisectV0", 10000);
+    check_solved(IvVersion::BisectV0, "BisectV0", make_iv_workload(10000, 100), 100, 40);
+    check_solved(IvVersion::BisectBest, "BisectBest", make_iv_workload(10000, 100), 100, 40);
+    test_v4_solves_every_solvable_query();
+    test_v4_reports_unsolvable_prices();
     test_bad_arguments_are_rejected();
     test_timing_is_sane();
   } catch (const std::exception& e) {

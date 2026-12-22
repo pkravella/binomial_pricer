@@ -33,6 +33,7 @@ def check_report(mode, version, *extra):
 
 check_report("price", "v0")
 check_report("iv", "bisectv0")
+check_report("iv", "v4")
 check_report("cpu", "fast", "--threads", "1")
 
 for bad in (["--bogus", "1"], ["--mode", "price", "--version", "nope"], ["--n", "abc"],
