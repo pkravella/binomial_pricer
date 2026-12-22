@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Profile one version and save text summaries in results/<version>/.
+# Profile one version and save text summaries in results/<version>/
+# (or $RESULTS_DIR/<version>/).
 # Usage: tools/profile.sh <price|iv> <version>
 set -euo pipefail
 
@@ -11,7 +12,7 @@ mode=$1 version=$2
 cd "$(dirname "$0")/.."
 export PATH="$PATH:/usr/local/cuda/bin"
 bench=(build/bench --mode "$mode" --version "$version")
-out=results/$version
+out=${RESULTS_DIR:-results}/$version
 raw=build/profiles/$version
 mkdir -p "$out" "$raw"
 

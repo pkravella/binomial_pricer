@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PATH:/usr/local/cuda/bin"
 raw=build/profiles/v5
-mkdir -p "$raw" results/v5
+out=${RESULTS_DIR:-results}/v5
+mkdir -p "$raw" "$out"
 
 for work in "price v3" "iv v4"; do
   read -r mode version <<< "$work"
@@ -20,4 +21,4 @@ for work in "price v3" "iv v4"; do
       python3 tools/overlap.py "$trace.sqlite"
     done
   done
-done | tee results/v5/nsys.txt
+done | tee "$out/nsys.txt"
