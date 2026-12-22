@@ -44,6 +44,6 @@ __device__ __forceinline__ float table_price(const Option& o, const Tree& tree, 
 
 // Same rule as price_no_vol in cpu_pricer.cpp.
 __device__ __forceinline__ float no_vol_price(const Option& o) {
-  const float at_expiry = o.K * expf(-o.r * o.T);
+  const float at_expiry = o.K * expf(-o.r * fmaxf(o.T, 0.0f));  // T < 0: expired
   return fmaxf(payoff(o, o.S0), o.is_call ? o.S0 - at_expiry : at_expiry - o.S0);
 }

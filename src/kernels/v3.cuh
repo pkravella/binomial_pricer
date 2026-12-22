@@ -37,7 +37,9 @@ __device__ __forceinline__ void step_back(const Option& o, const Tree& tree, flo
 
   for (int j = 0; j <= level; ++j) {
     // Node (level - m, j - m) has level - 2j + m net up moves.
-    const float base = spot * expf((level - 2 * j) * tree.move);
+    // The cap stops the price overflowing at very high vol. Only nodes far too
+    // unlikely to affect the result ever reach it.
+    const float base = spot * expf(fminf((level - 2 * j) * tree.move, 70.0f));
     float value = FROM_EXPIRY ? fmaxf(base - strike, 0.0f) : values[j];
 #pragma unroll
     for (int m = 1; m <= LEVELS; ++m) {
@@ -72,5 +74,9 @@ template <int STEPS>
 __global__ void price_v3_kernel(const Option* __restrict__ options,
                                 float* __restrict__ results, int n) {
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i < n) results[i] = price_tree_v3<STEPS>(options[i]);
+  if (i >= n) return;
+  const Option o = options[i];
+  // The tree's fmaxf calls drop NaNs, which would turn a bad input into a normal price.
+  const bool has_nan = isnan(o.S0 + o.K + o.T + o.r + o.sigma);
+  results[i] = has_nan ? NAN : price_tree_v3<STEPS>(o);
 }

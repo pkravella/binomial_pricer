@@ -76,7 +76,7 @@ double price_no_vol(const Option& o) {
   const double S = o.S0, K = o.K;
   // The payoff only rises or only falls over time, so the best moment to
   // exercise is either now or at expiry.
-  const double at_expiry = K * std::exp(-static_cast<double>(o.r) * o.T);
+  const double at_expiry = K * std::exp(-static_cast<double>(o.r) * std::max(o.T, 0.0f));  // T < 0: expired
   return std::max(payoff(o, S), o.is_call ? S - at_expiry : at_expiry - S);
 }
 

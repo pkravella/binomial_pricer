@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cfloat>
+
 #include "tree.cuh"
 #include "v3.cuh"
 
@@ -81,7 +83,10 @@ __device__ __forceinline__ float black_scholes_vega(const IvQuery& q, float sigm
 template <int STEPS>
 __device__ IvResult solve_iv_v4(const IvQuery& q) {
   constexpr int kMaxEvals = 40;
-  constexpr float kTolerance = 0.002f;     // dollars
+  // Dollars. The tree's rounding error grows with the stock price and step count, so
+  // on big trees no vol may get closer than that. A quarter of the worst case is
+  // enough for every query in the tests.
+  const float tolerance = fmaxf(0.002f, 0.25f * FLT_EPSILON * STEPS * q.S0);
   constexpr float kMinTimeValue = 0.005f;  // below this, many vols give the same price
 
   if (!is_valid(q)) return {NAN, IvStatus::InvalidInput, 0};
@@ -96,7 +101,7 @@ __device__ IvResult solve_iv_v4(const IvQuery& q) {
     return price_tree_best<STEPS>({q.S0, q.K, q.T, q.r, sigma, q.is_call});
   };
   if (q.market_price <= price_at(low) + kMinTimeValue) return {NAN, IvStatus::BelowRange, evals};
-  // The top of a big tree can overflow. A call is never worth more than the stock.
+  // A call is never worth more than the stock, but rounding can push it just above.
   const float most = q.is_call ? fminf(price_at(high), q.S0) : price_at(high);
   if (q.market_price > most) return {NAN, IvStatus::AboveRange, evals};
 
@@ -107,7 +112,7 @@ __device__ IvResult solve_iv_v4(const IvQuery& q) {
   float last_sigma = 0.0f, last_error = INFINITY;
   while (evals < kMaxEvals) {
     const float error = price_at(sigma) - q.market_price;
-    if (fabsf(error) < kTolerance) return {sigma, IvStatus::Solved, evals};
+    if (fabsf(error) < tolerance) return {sigma, IvStatus::Solved, evals};
     if (error < 0.0f) {
       low = sigma;
     } else {

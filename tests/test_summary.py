@@ -28,7 +28,9 @@ RACE = """ threads  run  max error $   off > 1c  changed since run 1
 NCU = """ void price_v0_kernel<100>(const Option *, float *) (100000, 1, 1)x(128, 1, 1), Device 0
  smsp__inst_executed.sum inst 4,460,500,000
  smsp__thread_inst_executed_per_inst_executed.ratio 31.50
+ Elapsed Cycles cycle 35,677,301
  DRAM Throughput % 0.03
+ Total SM Elapsed Cycles cycle 1,427,092,040
  Compute (SM) Throughput % 78.22
  L1/TEX Hit Rate % 90.10
  Registers Per Thread register/thread 39
@@ -73,7 +75,7 @@ assert got["race"] == {
     "32": {"max_error": [0.0041, 0.0043], "off_by_1c": [0, 0], "changed": [0, 0]},
     "128": {"max_error": [0.09, 0.35], "off_by_1c": [5, 15], "changed": [2947, 3171]}}
 assert got["profiles"] == {"v0": {
-    "instructions": 4460500000, "compute_pct": 78.22, "dram_pct": 0.03, "l1_hit_pct": 90.1,
+    "instructions": 4460500000, "cycles": 35677301, "compute_pct": 78.22, "dram_pct": 0.03, "l1_hit_pct": 90.1,
     "active_threads": 31.5, "registers": 39, "occupancy_pct": 99.71}}
 assert got["overlap"] == {"price v3, chunks of 25000, 2 stream(s)": {
     "kernels_ms": 114.503, "kernels_pct": 98.5, "copies_ms": 25.415, "copies_overlapped_pct": 97.1}}

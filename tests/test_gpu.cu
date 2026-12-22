@@ -91,24 +91,28 @@ static void check_solved(IvVersion v, const char* name, const std::vector<IvQuer
   CHECK(max_evals <= 40);
 }
 
-// Prices from a wide spread of vols, expiries, strikes and rates. Leaves out those
-// whose price barely depends on vol. Strikes scale with the stock price.
-static std::vector<IvQuery> make_wide_iv_queries(float S0, int steps) {
-  const float scale = S0 / 575;
-  std::vector<IvQuery> queries;
+// A wide spread of vols, expiries, strikes and rates. Strikes scale with the stock price.
+static std::vector<Option> make_wide_options(float S0) {
+  std::vector<Option> options;
   for (float sigma : {0.03f, 0.1f, 0.5f, 1.5f, 3.0f}) {
     for (float T : {1 / 365.0f, 30 / 365.0f, 1.0f, 2.0f}) {
       for (float K : {300.0f, 500.0f, 575.0f, 650.0f, 1000.0f}) {
         for (float r : {-0.01f, 0.0f, 0.045f}) {
-          for (int is_call : {0, 1}) {
-            const Option o{S0, K * scale, T, r, sigma, is_call};
-            const double price = price_reference(o, steps);
-            if (price - price_no_vol(o) < 0.05 * scale) continue;
-            queries.push_back({o.S0, o.K, T, r, static_cast<float>(price), is_call});
-          }
+          for (int is_call : {0, 1}) options.push_back({S0, K * S0 / 575, T, r, sigma, is_call});
         }
       }
     }
+  }
+  return options;
+}
+
+// Leaves out options whose price barely depends on vol.
+static std::vector<IvQuery> make_wide_iv_queries(float S0, int steps) {
+  std::vector<IvQuery> queries;
+  for (const Option& o : make_wide_options(S0)) {
+    const double price = price_reference(o, steps);
+    if (price - price_no_vol(o) < 0.05 * S0 / 575) continue;
+    queries.push_back({o.S0, o.K, o.T, o.r, static_cast<float>(price), o.is_call});
   }
   return queries;
 }
@@ -123,24 +127,32 @@ static void test_v4_solves_every_solvable_query() {
 
 // Single-precision rounding in the tree grows with the stock price and the number of
 // steps, by up to about one part in 2^23 per step on these options. The solver can't
-// do better than its tree, so the limit grows too.
-static void test_v4_solves_a_wide_mix() {
-  for (float S0 : {575.0f, 6000.0f}) {
-    const char* name = S0 == 575 ? "V4 wide" : "V4 wide S0=6000";
-    for (int steps : {100, 500, 1000}) {
-      const double limit = std::max(0.01, 1.25 * S0 * steps / (1 << 23));
-      check_solved(IvVersion::V4, name, make_wide_iv_queries(S0, steps), steps, 40, limit);
-    }
+// do better than its tree, so its limit grows too.
+static double rounding_limit(float S0, int steps) {
+  return std::max(0.01, 1.25 * S0 * steps / (1 << 23));
+}
+
+static void test_wide_mix() {
+  for (int steps : {100, 500, 1000}) {
+    const double error = max_abs_error(PriceVersion::V3, make_wide_options(575), steps);
+    std::printf("V3_wide vs reference, %d steps: max error $%.6f\n", steps, error);
+    CHECK(error < rounding_limit(575, steps));
+    check_solved(IvVersion::V4, "V4 wide", make_wide_iv_queries(575, steps), steps, 40,
+                 rounding_limit(575, steps));
+    check_solved(IvVersion::V4, "V4 wide S0=6000", make_wide_iv_queries(6000, steps), steps, 40,
+                 rounding_limit(6000, steps));
   }
 }
 
 // Stock prices at the top of a tree this wide are too big for a float.
 static void test_v3_handles_very_high_vol() {
-  const std::vector<Option> options{{575, 575, 2, 0.045f, 2, 1}, {575, 575, 2, 0.045f, 2, 0},
-                                    {575, 575, 2, 0.045f, 4, 1}, {6000, 6000, 2, 0, 4, 1}};
-  const double error = max_abs_error(PriceVersion::V3, options, 1000);
-  std::printf("V3 at very high vol: max error $%.6f\n", error);
-  CHECK(error < 0.1);
+  for (float S0 : {575.0f, 6000.0f}) {
+    const std::vector<Option> options{{S0, S0, 2, 0.045f, 2, 1}, {S0, S0, 2, 0.045f, 2, 0},
+                                      {S0, S0, 2, 0.045f, 4, 1}, {S0, S0, 2, 0.045f, 4, 0}};
+    const double error = max_abs_error(PriceVersion::V3, options, 1000);
+    std::printf("V3 at very high vol, S0=%g: max error $%.6f\n", S0, error);
+    CHECK(error < rounding_limit(S0, 1000));
+  }
 }
 
 static void test_v3_returns_nan_for_nan_inputs() {
@@ -303,7 +315,7 @@ int main() {
     check_solved(IvVersion::BisectV0, "BisectV0", make_iv_workload(10000, 100), 100, 40);
     check_solved(IvVersion::BisectBest, "BisectBest", make_iv_workload(10000, 100), 100, 40);
     test_v4_solves_every_solvable_query();
-    test_v4_solves_a_wide_mix();
+    test_wide_mix();
     test_v3_handles_very_high_vol();
     test_v3_returns_nan_for_nan_inputs();
     test_v4_reports_unsolvable_prices();

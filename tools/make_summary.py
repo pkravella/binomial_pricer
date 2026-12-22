@@ -64,6 +64,7 @@ def read_race():
 
 METRICS = {
     "instructions": "smsp__inst_executed.sum inst",
+    "cycles": "\n Elapsed Cycles cycle",  # the newline skips the total over all units
     "compute_pct": "Compute (SM) Throughput %",
     "dram_pct": "DRAM Throughput %",
     "l1_hit_pct": "L1/TEX Hit Rate %",
