@@ -57,7 +57,28 @@ All 100,000 were solved, and each vol reproduces its input price to within $0.00
 
 That's 167x faster than the CPU's better median, or 159x faster than its single best run. Don't read much into it: Colab gives one 2 GHz Xeon core with two threads, and the CPU timings are noisy. A desktop CPU with more cores would close much of the gap. The CPU code is optimized and vectorized, not a slow stand-in.
 
+## On an H100
+
+1,000,000 options, 100 steps, the same batch size on both cards:
+
+| | T4 | H100 NVL | H100 vs T4 |
+|---|---|---|---|
+| Pricing, kernel (V3) | 96.7M/s | **723M/s** | 7.5x |
+| Pricing, end to end (V5) | 71.8M/s | **547M/s** | 7.6x |
+| Implied vol, kernel (V4) | 7.7M/s | **68.2M/s** | 8.8x |
+| Implied vol, end to end (V5) | 7.7M/s | **62.2M/s** | 8.1x |
+
+- **The speedups carry over.** V3's kernel is 39x faster than V0's here, and V4's is 67x faster than the original solver's.
+- **Copies matter more.** The kernel is so quick that V3 drops from 723 to 317 million options/sec once copies and GPU memory allocation are counted. V5 gets that back up to 547 million, 1.72x faster than V3 end to end.
+- **Different settings win.** Tuning picked 16 levels per pass, chunks of 100,000 and three streams. At 1,000 steps, 32 levels was still about 8% faster. [Tuning results](results/h100-nvl/tuning.txt)
+- **Against its own CPU.** V5 is about 1,050x faster than one thread of the pod's AMD EPYC 9454, and about 470x faster than two. The CPU has 48 cores, so using all of them would close much of the gap.
+- **No profile.** The profiler didn't work on the rented machine, so there are no Nsight numbers.
+
+This was one run on a rented Runpod machine with driver 595.112.13 and CUDA 12.4. The numbers are in [results/h100-nvl/summary.json](results/h100-nvl/summary.json).
+
 ## What the profiler showed
+
+These are from the T4.
 
 | Nsight Compute, 100 steps | V0 | V1 | V2 | V3 | V4 (implied vol) |
 |---|---|---|---|---|---|
@@ -75,12 +96,14 @@ That's 167x faster than the CPU's better median, or 159x faster than its single 
 
 ## How it was measured
 
+This covers the T4 numbers. The H100 run used the same benchmarks with 1,000,000 options.
+
 - One Colab session: Tesla T4, driver 580.82.07, CUDA 13.0, Intel Xeon at 2.00 GHz with 2 threads.
 - Median of 10 runs after a one-second warm-up. Kernel time is the kernel alone. End to end also covers copies and, for every version but V5, allocating GPU memory. V5 allocates once, up front.
 - V5 uses chunks of 25,000 and two streams.
 - Max error covers the 1,800 distinct options in the benchmark. The implied vol benchmark has 1,391 distinct ones.
 - Times drift as the card heats up. V0 took 27.55 ms early in the pricing run and 31.74 ms at the end of it, about 15% slower. The original was timed near the end, so compare its 31.36 ms with 31.74 ms.
-- Every number on this page comes from, or is worked out from, [results/summary.json](results/summary.json). The `results/v*` folders are from earlier sessions, so their numbers differ a little.
+- Every T4 number on this page comes from, or is worked out from, [results/summary.json](results/summary.json). The `results/v*` folders are from earlier sessions, so their numbers differ a little.
 
 ## Run it
 
@@ -105,7 +128,13 @@ tools/run_on_gpu.sh
 
 It builds for whichever GPU it finds and picks the fastest level count for V3 and chunk size for V5. Then it runs every test and benchmark on 1,000,000 options and saves the results in `results/<gpu>/`. The T4 numbers above aren't touched. If the machine blocks profiling, it skips that part. An H100 needs CUDA 11.8 or later.
 
-On Runpod, start from an image with the CUDA compiler, such as the official PyTorch 2.4 template (CUDA 12.4). Copy the results folder off the pod, then terminate it, because a stopped pod can still charge for storage.
+On Runpod, start from an image with the CUDA compiler, such as the official PyTorch 2.4 template (CUDA 12.4). That image doesn't come with CMake, and CUDA isn't on the path over SSH, so run this first:
+
+```bash
+pip install "cmake<4" && export PATH=/usr/local/cuda/bin:$PATH
+```
+
+The whole script took 6.5 minutes on an H100 NVL. Copy the results folder off the pod, then terminate it, because a stopped pod can still charge for storage.
 
 ## Code
 
