@@ -113,7 +113,16 @@ static void test_iv_workload_is_solvable() {
   CHECK(calls > 0 && calls < 5000);
 }
 
+static void test_expired_options_are_worth_intrinsic() {
+  const Option put{500, 575, -0.1f, 0.045f, 0.2f, 0};
+  float fast;
+  price_cpu_fast(&put, &fast, 1, 100, 1);
+  CHECK_NEAR(price_reference(put, 100), 75, 1e-9);
+  CHECK_NEAR(fast, 75, 1e-4);
+}
+
 int main() {
+  test_expired_options_are_worth_intrinsic();
   test_reference_values();
   test_reference_converges_to_black_scholes();
   test_reference_edge_cases();

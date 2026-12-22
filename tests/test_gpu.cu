@@ -61,7 +61,7 @@ static void check_version(PriceVersion v, const char* name, double max_deep_erro
 
 // Every query must be solved, and the solved vol must reproduce the market price.
 static void check_solved(IvVersion v, const char* name, const std::vector<IvQuery>& queries,
-                         int steps, double max_mean_evals) {
+                         int steps, double max_mean_evals, double max_error = 0.01) {
   const int n = static_cast<int>(queries.size());
   std::vector<IvResult> results(n, IvResult{kNan, IvStatus::NotConverged, 0});
   solve_iv_batch(v, queries.data(), results.data(), n, steps);
@@ -86,24 +86,25 @@ static void check_solved(IvVersion v, const char* name, const std::vector<IvQuer
               "tree evals: mean %.2f, max %d\n",
               name, steps, n, unsolved, worst, mean_evals, max_evals);
   CHECK(unsolved == 0);
-  CHECK(worst < 0.01);
+  CHECK(worst < max_error);
   CHECK(mean_evals <= max_mean_evals);
   CHECK(max_evals <= 40);
 }
 
 // Prices from a wide spread of vols, expiries, strikes and rates. Leaves out those
-// whose price barely depends on vol.
-static std::vector<IvQuery> make_wide_iv_queries(int steps) {
+// whose price barely depends on vol. Strikes scale with the stock price.
+static std::vector<IvQuery> make_wide_iv_queries(float S0, int steps) {
+  const float scale = S0 / 575;
   std::vector<IvQuery> queries;
   for (float sigma : {0.03f, 0.1f, 0.5f, 1.5f, 3.0f}) {
     for (float T : {1 / 365.0f, 30 / 365.0f, 1.0f, 2.0f}) {
       for (float K : {300.0f, 500.0f, 575.0f, 650.0f, 1000.0f}) {
         for (float r : {-0.01f, 0.0f, 0.045f}) {
           for (int is_call : {0, 1}) {
-            const Option o{575, K, T, r, sigma, is_call};
+            const Option o{S0, K * scale, T, r, sigma, is_call};
             const double price = price_reference(o, steps);
-            if (price - price_no_vol(o) < 0.05) continue;
-            queries.push_back({o.S0, K, T, r, static_cast<float>(price), is_call});
+            if (price - price_no_vol(o) < 0.05 * scale) continue;
+            queries.push_back({o.S0, o.K, T, r, static_cast<float>(price), is_call});
           }
         }
       }
@@ -118,7 +119,37 @@ static void test_v4_solves_every_solvable_query() {
     check_solved(IvVersion::V4, "V4", make_iv_workload(1800, steps), steps, 10);
   }
   for (int n : {0, 1, 257}) check_solved(IvVersion::V4, "V4", make_iv_workload(n, 100), 100, 10);
-  check_solved(IvVersion::V4, "V4 wide", make_wide_iv_queries(100), 100, 40);
+}
+
+// Single-precision rounding in the tree grows with the stock price and the number of
+// steps, by up to about one part in 2^23 per step on these options. The solver can't
+// do better than its tree, so the limit grows too.
+static void test_v4_solves_a_wide_mix() {
+  for (float S0 : {575.0f, 6000.0f}) {
+    const char* name = S0 == 575 ? "V4 wide" : "V4 wide S0=6000";
+    for (int steps : {100, 500, 1000}) {
+      const double limit = std::max(0.01, 1.25 * S0 * steps / (1 << 23));
+      check_solved(IvVersion::V4, name, make_wide_iv_queries(S0, steps), steps, 40, limit);
+    }
+  }
+}
+
+// Stock prices at the top of a tree this wide are too big for a float.
+static void test_v3_handles_very_high_vol() {
+  const std::vector<Option> options{{575, 575, 2, 0.045f, 2, 1}, {575, 575, 2, 0.045f, 2, 0},
+                                    {575, 575, 2, 0.045f, 4, 1}, {6000, 6000, 2, 0, 4, 1}};
+  const double error = max_abs_error(PriceVersion::V3, options, 1000);
+  std::printf("V3 at very high vol: max error $%.6f\n", error);
+  CHECK(error < 0.1);
+}
+
+static void test_v3_returns_nan_for_nan_inputs() {
+  const Option good{575, 575, 1, 0.045f, 0.2f, 1};
+  std::vector<Option> options(5, good);
+  options[0].S0 = options[1].K = options[2].T = options[3].r = options[4].sigma = kNan;
+  std::vector<float> prices(5, 0);
+  price_batch(PriceVersion::V3, options.data(), prices.data(), 5, 100);
+  for (float price : prices) CHECK(std::isnan(price));
 }
 
 static void test_v4_reports_unsolvable_prices() {
@@ -272,6 +303,9 @@ int main() {
     check_solved(IvVersion::BisectV0, "BisectV0", make_iv_workload(10000, 100), 100, 40);
     check_solved(IvVersion::BisectBest, "BisectBest", make_iv_workload(10000, 100), 100, 40);
     test_v4_solves_every_solvable_query();
+    test_v4_solves_a_wide_mix();
+    test_v3_handles_very_high_vol();
+    test_v3_returns_nan_for_nan_inputs();
     test_v4_reports_unsolvable_prices();
     test_bad_arguments_are_rejected();
     test_timing_is_sane();

@@ -29,6 +29,7 @@ static int failures = 0;
 static const std::vector<Option> kEdgeCases{
     {600, 575, 0, 0.045f, 0.2f, 1},         // expires today
     {500, 575, 0, 0.045f, 0.2f, 0},
+    {500, 575, -0.1f, 0.045f, 0.2f, 0},      // already expired
     {500, 575, 1, 0.045f, 0, 0},            // zero vol
     {575, 575, 1, 0.045f, 1e-4f, 1},        // vol too low for a valid tree
     {575, 575, 1, 0.045f, 1e-4f, 0},
