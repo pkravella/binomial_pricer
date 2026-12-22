@@ -1,6 +1,13 @@
 #pragma once
 
 #include "tree.cuh"
+#include "v3.cuh"
+
+// The fastest tree that runs on a single thread.
+template <int STEPS>
+__device__ __forceinline__ float price_tree_best(const Option& o) {
+  return price_tree_v3<STEPS>(o);
+}
 
 // The notebook's one-thread tree. Updating in place is safe here: a single
 // thread moves up through j, so values[j + 1] is always still the old one.

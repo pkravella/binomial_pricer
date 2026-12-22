@@ -4,8 +4,9 @@
 
 // Tree levels handled by each pass over the value array. Raising it cuts memory
 // traffic but uses more registers and wastes more work at the start of each pass.
+// 32 was the fastest of 8 to 50 on a T4 at every step count (results/v3/notes.md).
 #ifndef V3_LEVELS
-#define V3_LEVELS 16
+#define V3_LEVELS 32
 #endif
 
 // Moves the value array back LEVELS levels, starting from `level`, in one sweep.
