@@ -1,0 +1,24 @@
+Nsight Compute 2025.3.1, V3 pricing, 100,000 options, 100 steps (selected metrics)
+ void price_v3_kernel<100>(const Option *, float *, int) (391, 1, 1)x(256, 1, 1), Device 0, CC 7.5
+ smsp__inst_executed.sum inst 119,465,646
+ smsp__thread_inst_executed_per_inst_executed.ratio 32
+ SM Frequency Mhz 584.99
+ Elapsed Cycles cycle 1,145,028
+ Memory Throughput % 12.67
+ DRAM Throughput % 12.67
+ Duration ms 1.96
+ L1/TEX Cache Throughput % 7.43
+ L2 Cache Throughput % 4.87
+ Compute (SM) Throughput % 75.20
+ SM Busy % 75.20
+ OPT FMA is the highest-utilized pipeline (75.2%)
+ Local Memory Spilling Requests 0
+ Max Bandwidth % 12.67
+ L1/TEX Hit Rate % 31.91
+ L2 Hit Rate % 78.64
+ Mem Pipes Busy % 4.49
+ Warp Cycles Per Issued Instruction cycle 5.60
+ Avg. Active Threads Per Warp 32
+ Registers Per Thread register/thread 117
+ Achieved Occupancy % 47.01
+ Branch Efficiency % 100
