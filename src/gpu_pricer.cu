@@ -72,7 +72,15 @@ Timing solve_steps(IvVersion v, const IvQuery* in, IvResult* out, int n) {
   switch (v) {
     case IvVersion::BisectV0:
       return run_batch(in, out, n, [n](const IvQuery* queries, IvResult* results) {
-        iv_bisect_v0_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(queries, results, n);
+        iv_bisect_kernel<STEPS, false><<<blocks_for(n), kThreadsPerBlock>>>(queries, results, n);
+      });
+    case IvVersion::BisectBest:
+      return run_batch(in, out, n, [n](const IvQuery* queries, IvResult* results) {
+        iv_bisect_kernel<STEPS, true><<<blocks_for(n), kThreadsPerBlock>>>(queries, results, n);
+      });
+    case IvVersion::V4:
+      return run_batch(in, out, n, [n](const IvQuery* queries, IvResult* results) {
+        iv_v4_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(queries, results, n);
       });
     default:
       throw std::invalid_argument("unsupported IV version");
