@@ -4,3 +4,4 @@ build/
 *.qdstrm
 *.sqlite
 .DS_Store
+docs/
