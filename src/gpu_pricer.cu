@@ -9,6 +9,7 @@
 #include "kernels/v0.cuh"
 #include "kernels/v1.cuh"
 #include "kernels/v2.cuh"
+#include "kernels/v3.cuh"
 
 namespace {
 
@@ -56,6 +57,10 @@ Timing price_steps(PriceVersion v, const Option* in, float* out, int n) {
     case PriceVersion::V2:
       return run_batch(in, out, n, [n](const Option* options, float* results) {
         price_v2_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(options, results, n);
+      });
+    case PriceVersion::V3:
+      return run_batch(in, out, n, [n](const Option* options, float* results) {
+        price_v3_kernel<STEPS><<<blocks_for(n), kThreadsPerBlock>>>(options, results, n);
       });
     default:
       throw std::invalid_argument("unsupported pricing version");
