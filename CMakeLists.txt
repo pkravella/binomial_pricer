@@ -39,7 +39,7 @@ if(CMAKE_CUDA_COMPILER)
   set(CMAKE_CUDA_STANDARD 17)
   set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
-  add_library(pricer_gpu src/gpu_pricer.cu)
+  add_library(pricer_gpu src/gpu_pricer.cu src/gpu_context.cu)
   target_include_directories(pricer_gpu PUBLIC src)
 
   add_executable(test_gpu tests/test_gpu.cu)

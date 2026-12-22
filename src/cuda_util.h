@@ -14,7 +14,7 @@ inline void check_cuda(cudaError_t error, const char* action) {
 template <typename T>
 class DeviceBuffer {
  public:
-  explicit DeviceBuffer(int n) : bytes_(n * sizeof(T)) {
+  explicit DeviceBuffer(size_t n) : bytes_(n * sizeof(T)) {
     check_cuda(cudaMalloc(&data_, bytes_), "cudaMalloc");
   }
   ~DeviceBuffer() { cudaFree(data_); }
@@ -34,6 +34,36 @@ class DeviceBuffer {
   T* data_ = nullptr;
 };
 
+// Host memory that can't be paged out, which lets copies run in the background.
+class PinnedBuffer {
+ public:
+  explicit PinnedBuffer(size_t bytes) {
+    check_cuda(cudaHostAlloc(&data_, bytes, cudaHostAllocDefault), "cudaHostAlloc");
+  }
+  ~PinnedBuffer() { cudaFreeHost(data_); }
+  PinnedBuffer(const PinnedBuffer&) = delete;
+  PinnedBuffer& operator=(const PinnedBuffer&) = delete;
+
+  void* get() { return data_; }
+
+ private:
+  void* data_ = nullptr;
+};
+
+class GpuStream {
+ public:
+  GpuStream() { check_cuda(cudaStreamCreate(&stream_), "cudaStreamCreate"); }
+  ~GpuStream() { cudaStreamDestroy(stream_); }
+  GpuStream(const GpuStream&) = delete;
+  GpuStream& operator=(const GpuStream&) = delete;
+
+  cudaStream_t get() const { return stream_; }
+  void wait() { check_cuda(cudaStreamSynchronize(stream_), "cudaStreamSynchronize"); }
+
+ private:
+  cudaStream_t stream_;
+};
+
 class GpuEvent {
  public:
   GpuEvent() { check_cuda(cudaEventCreate(&event_), "cudaEventCreate"); }
@@ -41,7 +71,9 @@ class GpuEvent {
   GpuEvent(const GpuEvent&) = delete;
   GpuEvent& operator=(const GpuEvent&) = delete;
 
-  void record() { check_cuda(cudaEventRecord(event_), "cudaEventRecord"); }
+  void record(cudaStream_t stream = 0) {
+    check_cuda(cudaEventRecord(event_, stream), "cudaEventRecord");
+  }
   void wait() { check_cuda(cudaEventSynchronize(event_), "cudaEventSynchronize"); }
   double ms_since(const GpuEvent& start) const {
     float ms = 0;

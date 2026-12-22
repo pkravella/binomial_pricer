@@ -8,6 +8,7 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -15,6 +16,7 @@
 
 #include "cpu_pricer.h"
 #include "cuda_util.h"
+#include "gpu_context.h"
 #include "gpu_pricer.h"
 #include "workload.h"
 
@@ -33,6 +35,8 @@ struct Args {
   std::string mode = "price", version = "v0", json;
   int steps = 100, n = 100000, runs = 10;
   int threads = std::max(1u, std::thread::hardware_concurrency());
+  bool context = false;
+  int chunk = 0, streams = 0;  // 0: not given
 };
 
 struct Range {
@@ -63,10 +67,14 @@ int positive_int(const std::string& text) {
 
 Args parse(int argc, char** argv) {
   Args args;
-  for (int i = 1; i < argc; i += 2) {
+  for (int i = 1; i < argc; ++i) {
     const std::string flag = argv[i];
-    if (i + 1 == argc) throw std::invalid_argument("missing value for " + flag);
-    const std::string value = argv[i + 1];
+    if (flag == "--context") {
+      args.context = true;
+      continue;
+    }
+    if (++i == argc) throw std::invalid_argument("missing value for " + flag);
+    const std::string value = argv[i];
     if (flag == "--mode") args.mode = value;
     else if (flag == "--version") args.version = value;
     else if (flag == "--json") args.json = value;
@@ -74,7 +82,16 @@ Args parse(int argc, char** argv) {
     else if (flag == "--n") args.n = positive_int(value);
     else if (flag == "--runs") args.runs = positive_int(value);
     else if (flag == "--threads") args.threads = positive_int(value);
+    else if (flag == "--chunk") args.chunk = positive_int(value);
+    else if (flag == "--streams") args.streams = positive_int(value);
     else throw std::invalid_argument("unknown flag " + flag);
+  }
+  if (args.context) {
+    if (args.mode == "cpu") throw std::invalid_argument("cpu mode can't use --context");
+    if (!args.chunk) args.chunk = 100000;
+    if (!args.streams) args.streams = 2;
+  } else if (args.chunk || args.streams) {
+    throw std::invalid_argument("--chunk and --streams need --context");
   }
   return args;
 }
@@ -88,15 +105,19 @@ Version find_version(const std::map<std::string, Version>& versions, const std::
 
 // Builds the inputs and returns a function that does one timed run.
 std::function<Timing()> make_run(const Args& a) {
+  std::shared_ptr<GpuContext> context;
+  if (a.context) context = std::make_shared<GpuContext>(a.chunk, a.streams);
   if (a.mode == "iv") {
     const IvVersion v = find_version(kIvVersions, a.version);
     return [=, in = make_iv_workload(a.n, a.steps), out = std::vector<IvResult>(a.n)]() mutable {
+      if (context) return context->solve_iv(v, in.data(), out.data(), a.n, a.steps);
       return solve_iv_batch(v, in.data(), out.data(), a.n, a.steps);
     };
   }
   if (a.mode == "price") {
     const PriceVersion v = find_version(kPriceVersions, a.version);
     return [=, in = make_price_workload(a.n), out = std::vector<float>(a.n)]() mutable {
+      if (context) return context->price(v, in.data(), out.data(), a.n, a.steps);
       return price_batch(v, in.data(), out.data(), a.n, a.steps);
     };
   }
@@ -151,12 +172,16 @@ std::string to_json(const Args& a, const Summary& compute, const Summary& total)
                 compute.median, compute.min, compute.max, total.median, total.min, total.max);
   const std::string cuda = std::to_string(CUDART_VERSION / 1000) + "." +
                            std::to_string(CUDART_VERSION % 1000 / 10);
+  const std::string context =
+      a.context ? "{\"chunk\": " + std::to_string(a.chunk) +
+                      ", \"streams\": " + std::to_string(a.streams) + "}"
+                : "null";
   return "{\"gpu\": \"" + gpu_name() + "\", \"driver\": \"" + driver_version() +
          "\", \"cuda\": \"" + cuda + "\", \"cpu\": \"" + cpu_name() +
          "\", \"cpu_threads\": " + std::to_string(a.threads) + ", \"mode\": \"" + a.mode +
          "\", \"version\": \"" + a.version + "\", \"steps\": " + std::to_string(a.steps) +
-         ", \"n\": " + std::to_string(a.n) + ", \"runs\": " + std::to_string(a.runs) + ", " +
-         timing + "}\n";
+         ", \"n\": " + std::to_string(a.n) + ", \"runs\": " + std::to_string(a.runs) +
+         ", \"context\": " + context + ", " + timing + "}\n";
 }
 
 void run_benchmark(const Args& args) {
@@ -204,6 +229,7 @@ int main(int argc, char** argv) {
                  "%s\n"
                  "usage: bench [--mode price|iv|cpu] [--version NAME] [--steps 100|500|1000]\n"
                  "             [--n COUNT] [--runs COUNT] [--threads COUNT] [--json PATH]\n"
+                 "             [--context [--chunk SIZE] [--streams COUNT]]\n"
                  "versions: price: original v0 v1 v2 v3; iv: bisectv0 bisectbest v4; cpu: fast\n",
                  e.what());
     return 2;
