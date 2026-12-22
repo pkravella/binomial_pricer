@@ -8,6 +8,7 @@
 
 #include "check.h"
 #include "cpu_pricer.h"
+#include "gpu_context.h"
 #include "gpu_pricer.h"
 #include "workload.h"
 
@@ -181,6 +182,85 @@ static void test_timing_is_sane() {
   CHECK(t.end_to_end_ms > t.compute_ms);
 }
 
+static bool same(float a, float b) { return a == b; }
+static bool same(const IvResult& a, const IvResult& b) {
+  const bool same_vol = a.sigma == b.sigma || (std::isnan(a.sigma) && std::isnan(b.sigma));
+  return same_vol && a.status == b.status && a.tree_evals == b.tree_evals;
+}
+
+// Compares with the calls that don't use a context. The extra element at the end
+// catches writes past n.
+static bool context_prices_match(GpuContext& context, PriceVersion v,
+                                 const std::vector<Option>& in, int steps) {
+  const int n = static_cast<int>(in.size());
+  std::vector<float> expected(n + 1, -1), actual(n + 1, -1);
+  price_batch(v, in.data(), expected.data(), n, steps);
+  context.price(v, in.data(), actual.data(), n, steps);
+  return std::equal(actual.begin(), actual.end(), expected.begin(),
+                    [](float a, float b) { return same(a, b); });
+}
+
+static bool context_vols_match(GpuContext& context, IvVersion v, const std::vector<IvQuery>& in,
+                               int steps) {
+  const int n = static_cast<int>(in.size());
+  const IvResult unset{-1, IvStatus::NotConverged, -1};
+  std::vector<IvResult> expected(n + 1, unset), actual(n + 1, unset);
+  solve_iv_batch(v, in.data(), expected.data(), n, steps);
+  context.solve_iv(v, in.data(), actual.data(), n, steps);
+  return std::equal(actual.begin(), actual.end(), expected.begin(),
+                    [](const IvResult& a, const IvResult& b) { return same(a, b); });
+}
+
+static void test_context_matches_plain_calls() {
+  GpuContext context(1000, 2);
+  for (int n : {0, 1, 999, 1000, 1001, 100000}) {
+    CHECK(context_prices_match(context, PriceVersion::V3, make_price_workload(n), 100));
+    CHECK(context_vols_match(context, IvVersion::V4, make_iv_workload(n, 100), 100));
+  }
+  // Every version has its own launch, so check that each one gets the right arguments.
+  const auto options = make_price_workload(2500);
+  for (PriceVersion v : {PriceVersion::V0, PriceVersion::V1, PriceVersion::V2}) {
+    CHECK(context_prices_match(context, v, options, 100));
+  }
+  for (IvVersion v : {IvVersion::BisectV0, IvVersion::BisectBest}) {
+    CHECK(context_vols_match(context, v, make_iv_workload(2500, 100), 100));
+  }
+  for (int steps : {500, 1000}) {
+    CHECK(context_prices_match(context, PriceVersion::V3, options, steps));
+    CHECK(context_vols_match(context, IvVersion::V4, make_iv_workload(2500, steps), steps));
+  }
+}
+
+static void test_context_can_be_reused() {
+  GpuContext context(1000, 3);
+  auto options = make_price_workload(5500);
+  CHECK(context_prices_match(context, PriceVersion::V3, options, 100));
+  std::reverse(options.begin(), options.end());
+  for (Option& o : options) o.sigma *= 1.5f;
+  CHECK(context_prices_match(context, PriceVersion::V3, options, 100));
+  options.resize(1500);  // fewer chunks than last time
+  CHECK(context_prices_match(context, PriceVersion::V3, options, 100));
+}
+
+static void test_context_rejects_bad_arguments() {
+  CHECK(rejects([] { GpuContext(0, 1); }));
+  CHECK(rejects([] { GpuContext(1000, 0); }));
+  GpuContext context(1000, 2);
+  const auto options = make_price_workload(1);
+  float out;
+  CHECK(rejects([&] { context.price(PriceVersion::V3, options.data(), &out, 1, 99); }));
+  CHECK(rejects([&] { context.price(PriceVersion::V3, options.data(), &out, -1, 100); }));
+}
+
+static void test_context_timing_is_sane() {
+  const auto options = make_price_workload(100000);
+  std::vector<float> out(options.size());
+  GpuContext context(25000, 1);  // one stream, so kernel times can't overlap
+  const Timing t = context.price(PriceVersion::V3, options.data(), out.data(), 100000, 100);
+  CHECK(t.compute_ms > 0);
+  CHECK(t.end_to_end_ms > t.compute_ms);
+}
+
 int main() {
   try {
     // V0 keeps the original powf(u, k), which magnifies the rounding error in u
@@ -195,6 +275,10 @@ int main() {
     test_v4_reports_unsolvable_prices();
     test_bad_arguments_are_rejected();
     test_timing_is_sane();
+    test_context_matches_plain_calls();
+    test_context_can_be_reused();
+    test_context_rejects_bad_arguments();
+    test_context_timing_is_sane();
   } catch (const std::exception& e) {
     std::printf("unexpected exception: %s\n", e.what());
     return 1;

@@ -24,6 +24,10 @@ add_executable(test_cpu tests/test_cpu.cpp)
 target_link_libraries(test_cpu PRIVATE pricer_cpu)
 add_test(NAME cpu COMMAND test_cpu)
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME overlap
+  COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_overlap.py)
+
 # The GPU targets are skipped on machines without CUDA, such as a Mac.
 include(CheckLanguage)
 check_language(CUDA)
@@ -44,7 +48,6 @@ if(CMAKE_CUDA_COMPILER)
 
   add_executable(bench src/bench.cu)
   target_link_libraries(bench PRIVATE pricer_gpu pricer_cpu ${CMAKE_DL_LIBS})
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
   add_test(NAME bench
     COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_bench.py $<TARGET_FILE:bench>)
 
