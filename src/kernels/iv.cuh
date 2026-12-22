@@ -83,10 +83,7 @@ __device__ __forceinline__ float black_scholes_vega(const IvQuery& q, float sigm
 template <int STEPS>
 __device__ IvResult solve_iv_v4(const IvQuery& q) {
   constexpr int kMaxEvals = 40;
-  // Dollars. The tree's rounding error grows with the stock price and step count, so
-  // on big trees no vol may get closer than that. A quarter of the worst case is
-  // enough for every query in the tests.
-  const float tolerance = fmaxf(0.002f, 0.25f * FLT_EPSILON * STEPS * q.S0);
+  constexpr float kTolerance = 0.002f;     // dollars
   constexpr float kMinTimeValue = 0.005f;  // below this, many vols give the same price
 
   if (!is_valid(q)) return {NAN, IvStatus::InvalidInput, 0};
@@ -110,14 +107,20 @@ __device__ IvResult solve_iv_v4(const IvQuery& q) {
   const float peak = sqrtf(2.0f * fabsf(logf(q.S0 / q.K) + q.r * q.T) / q.T);
   float sigma = fminf(fmaxf(peak, fmaxf(0.1f, 2.0f * low)), 0.5f * high);
   float last_sigma = 0.0f, last_error = INFINITY;
+  float best_sigma = 0.0f, best_error = INFINITY;
   while (evals < kMaxEvals) {
     const float error = price_at(sigma) - q.market_price;
-    if (fabsf(error) < tolerance) return {sigma, IvStatus::Solved, evals};
+    if (fabsf(error) < kTolerance) return {sigma, IvStatus::Solved, evals};
+    if (fabsf(error) < best_error) {
+      best_sigma = sigma;
+      best_error = fabsf(error);
+    }
     if (error < 0.0f) {
       low = sigma;
     } else {
       high = sigma;
     }
+    if (high - low <= 4.0f * FLT_EPSILON * high) break;  // nothing left to search
     // Near early exercise the real slope can be half of vega, which makes steps too
     // short. Use the slope between the last two trees when it's the smaller one. On
     // the first pass it's -infinity, so vega is used.
@@ -131,6 +134,11 @@ __device__ IvResult solve_iv_v4(const IvQuery& q) {
     // Written so that a NaN step also bisects.
     sigma = improving && next > low && next < high ? next : 0.5f * (low + high);
   }
+  // Rounding in the tree grows with the stock price and step count, so on big trees
+  // there may be no vol within the tolerance. Then the closest one is the answer, as
+  // long as rounding explains the gap. A quarter of the worst case covers every test.
+  const float rounding = 0.25f * FLT_EPSILON * STEPS * q.S0;
+  if (best_error < rounding) return {best_sigma, IvStatus::Solved, evals};
   return {NAN, IvStatus::NotConverged, evals};
 }
 

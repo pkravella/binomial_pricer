@@ -50,9 +50,16 @@ V4 now also measures the slope between its last two trees and uses it when it's 
 | Registers per thread | 46 | 126 | 168 |
 | Occupancy | 88% | 47% | 22% |
 
-V4 does 6.1x fewer trees than BisectBest but is only 4.0x faster, mostly because threads that finish early sit idle until the rest of their group is done.
+V4 prices 6.1x fewer trees than BisectBest but finishes in only 2.9x fewer GPU cycles (14.8 million against 42.9 million). Two things cost about the same:
+
+- **Idle threads.** Threads that finish early wait for the rest of their group, so instructions fall 4.2x, not 6.1x.
+- **Less busy compute units.** 55% against 80%. V4 needs more registers per thread, so fewer threads fit on the GPU at once.
+
+In the benchmark V4 is 4.0x faster, not 2.9x. The likely reason is clock speed: the bisection kernels work the card harder, so it slows down more to stay within its power limit. I didn't record clocks, so that's a guess. The speedups in this file are real elapsed times.
 
 **Tried, no clear gain.** The low occupancy looked fixable, so I tried smaller blocks and compiling the tree once instead of inlining it at three call sites. V4 took 11.95 ms unchanged and 11.3 to 12.9 ms across the five variants. The best is about 5% faster, which is within the drift below, so the code stays as it was.
+
+**Later fix.** On 500 and 1,000-step trees, V4 as measured here gave up on some solvable prices, because rounding in the tree was bigger than its fixed $0.002 tolerance. It now returns the closest vol it found when rounding explains the gap. The benchmark queries aren't affected.
 
 Sorting queries so that similar ones share a group could cut the idle time. That's untested.
 
