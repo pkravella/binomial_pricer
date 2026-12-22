@@ -42,6 +42,12 @@ if(CMAKE_CUDA_COMPILER)
   target_link_libraries(test_gpu PRIVATE pricer_gpu pricer_cpu)
   add_test(NAME gpu COMMAND test_gpu)
 
+  add_executable(bench src/bench.cu)
+  target_link_libraries(bench PRIVATE pricer_gpu pricer_cpu ${CMAKE_DL_LIBS})
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  add_test(NAME bench
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tests/test_bench.py $<TARGET_FILE:bench>)
+
   add_executable(race_check tools/race_check.cu)
   target_link_libraries(race_check PRIVATE pricer_gpu pricer_cpu)
 else()
