@@ -5,3 +5,4 @@ build/
 *.sqlite
 .DS_Store
 docs/
+results/resume_bullets.md
